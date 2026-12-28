@@ -4,18 +4,38 @@ on:
   workflow_dispatch:
   push:
     branches: [ main, master ]
+  schedule:
+    - cron: "*/20 * * * *"
 
 permissions:
   contents: write
 
+concurrency:
+  group: rc-localize-build
+  cancel-in-progress: false
+
 jobs:
   build:
-    runs-on: macos-26-intel
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26-intel, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
-      - name: Checkout workflow / config
+      - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Skip if artifact already built
+        id: check
+        run: |
+          if git ls-files --error-unmatch artifacts/RCCompanionLocalize.fat.dylib >/dev/null 2>&1; then
+            echo "built=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "built=0" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Fetch hook source and dictionary
+        if: steps.check.outputs.built == '0'
         run: |
           mkdir -p src
           curl -fL --retry 3 https://aka.doubaocdn.com/s/4KkBjhcp4E -o src/hook.c
@@ -24,10 +44,12 @@ jobs:
           wc -c src/hook.c src/dict.h
 
       - name: Install build dependencies
+        if: steps.check.outputs.built == '0'
         run: |
           brew install ldid make xz rsync
 
       - name: Setup Theos
+        if: steps.check.outputs.built == '0'
         run: |
           export THEOS="$HOME/theos"
           git clone --recursive --depth=1 https://github.com/theos/theos.git "$THEOS"
@@ -35,6 +57,7 @@ jobs:
           echo "THEOS=$THEOS" >> "$GITHUB_ENV"
 
       - name: Build dylib + rootless package
+        if: steps.check.outputs.built == '0'
         env:
           THEOS: ${{ env.HOME }}/theos
           THEOS_PACKAGE_SCHEME: rootless
@@ -44,6 +67,7 @@ jobs:
           make package
 
       - name: Locate built artifacts
+        if: steps.check.outputs.built == '0'
         run: |
           echo "== dylib =="
           find .theos/obj -name 'RCCompanionLocalize.dylib' -print
@@ -51,6 +75,7 @@ jobs:
           find packages -name '*.deb' -print
 
       - name: Publish built fat dylib back to repo
+        if: steps.check.outputs.built == '0'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -67,6 +92,7 @@ jobs:
           git push "https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.repository }}" HEAD:main
 
       - name: Upload built dylib + deb
+        if: steps.check.outputs.built == '0'
         uses: actions/upload-artifact@v4
         with:
           name: rc-localize
