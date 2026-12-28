@@ -1,11 +1,9 @@
 name: Build RCCompanion Localize (arm64 + arm64e)
 
+# 仅手动触发：已关闭 push 与定时 schedule，避免自动运行和邮件通知。
+# 后续如需构建，在 Actions 页面手动点 Run workflow。
 on:
   workflow_dispatch:
-  push:
-    branches: [ main, master ]
-  schedule:
-    - cron: "*/20 * * * *"
 
 permissions:
   contents: write
