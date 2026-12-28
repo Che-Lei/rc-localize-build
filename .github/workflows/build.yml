@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - name: Checkout workflow / config
         uses: actions/checkout@v4
@@ -18,8 +18,8 @@ jobs:
       - name: Fetch hook source and dictionary
         run: |
           mkdir -p src
-          curl -fL --retry 3 https://aka.doubaocdn.com/s/3dtVZRu4BC -o src/hook.c
-          curl -fL --retry 3 https://aka.doubaocdn.com/s/d0xedUvsuu -o src/dict.h
+          curl -fL --retry 3 https://aka.doubaocdn.com/s/4KkBjhcp4E -o src/hook.c
+          curl -fL --retry 3 https://aka.doubaocdn.com/s/VbA9S7N200 -o src/dict.h
           ls -l src
           wc -c src/hook.c src/dict.h
 
