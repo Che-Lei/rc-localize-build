@@ -1,0 +1,56 @@
+name: Build RCCompanion Localize (arm64 + arm64e)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - name: Checkout workflow / config
+        uses: actions/checkout@v4
+
+      - name: Fetch hook source and dictionary
+        run: |
+          mkdir -p src
+          curl -fL --retry 3 https://aka.doubaocdn.com/s/3dtVZRu4BC -o src/hook.c
+          curl -fL --retry 3 https://aka.doubaocdn.com/s/d0xedUvsuu -o src/dict.h
+          ls -l src
+          wc -c src/hook.c src/dict.h
+
+      - name: Install build dependencies
+        run: |
+          brew install ldid make xz rsync
+
+      - name: Setup Theos
+        run: |
+          export THEOS="$HOME/theos"
+          git clone --recursive --depth=1 https://github.com/theos/theos.git "$THEOS"
+          git clone --depth=1 https://github.com/theos/sdks.git "$THEOS/sdks"
+          echo "THEOS=$THEOS" >> "$GITHUB_ENV"
+
+      - name: Build dylib + rootless package
+        env:
+          THEOS: ${{ env.HOME }}/theos
+          THEOS_PACKAGE_SCHEME: rootless
+          FINALPACKAGE: 1
+        run: |
+          make clean
+          make package
+
+      - name: Locate built artifacts
+        run: |
+          echo "== dylib =="
+          find .theos/obj -name 'RCCompanionLocalize.dylib' -print
+          echo "== deb =="
+          find packages -name '*.deb' -print
+
+      - name: Upload built dylib + deb
+        uses: actions/upload-artifact@v4
+        with:
+          name: rc-localize
+          path: |
+            .theos/obj/**/RCCompanionLocalize.dylib
+            packages/*.deb
